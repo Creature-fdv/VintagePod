@@ -346,6 +346,7 @@ function thumb(b,cb){if(!b)return cb(null);var im=new Image(),u=URL.createObject
  im.onerror=function(){URL.revokeObjectURL(u);im.onload=im.onerror=null;cb(null)};im.src=u}
 
 /* ---- importazione ---- */
+var IMPMAX=60*1048576,impB=0;
 function dup(k){for(var q=0;q<S.songs.length;q++)if(S.songs[q].k===k)return S.songs[q].id;return ''}
 function pickPl(sug,cb){push({title:'Aggiungi a playlist',build:function(){
   var r=S.pls.map(function(p){return {t:p.n,v:String(p.ids.length),ok:function(){back();cb(p,false)}}});
@@ -354,13 +355,14 @@ function pickPl(sug,cb){push({title:'Aggiungi a playlist',build:function(){
 function runImport(jobs,sug){pickPl(sug,function(pl,nw){doImport(jobs,pl,nw)})}
 function doImport(jobs,pl,nw){var added=[],i=0,sc={title:'Importazione',items:[{t:'Preparo...'}]};push(sc);
  (function nx(){if(i>=jobs.length){stack.pop();if(nw&&!pl.ids.length)S.pls.splice(S.pls.indexOf(pl),1);save();draw();if(!added.length&&!(pl&&pl.ids.length))alert('Nessun brano riconosciuto.');return}
+  if(impB>IMPMAX){stack.pop();save();draw();alert('Pausa per liberare la memoria del telefono.\n\nImportati '+added.length+' brani. Ora l\'app si riavvia: riseleziona lo stesso file ZIP e scegli la stessa playlist, riprendera da dove si e fermata.');location.reload();return}
   var j=jobs[i++],fin=false,tm;var dk=j.k&&dup(j.k);if(dk){if(pl&&pl.ids.indexOf(dk)<0){pl.ids.push(dk);save()}return setTimeout(nx,0)}sc.items[0].t=i+'/'+jobs.length+' '+j.name;draw();
   var step=function(){if(fin)return;fin=true;clearTimeout(tm);setTimeout(nx,250)};
   tm=setTimeout(step,60000);
   try{j.blob(function(b,t0){if(fin)return;(t0?function(f){f(t0)}:function(f){sniff(b,f)})(function(ty){if(fin)return;if(!ty)return step();
    if(!t0)b=b.slice(0,b.size,ty);
    readMeta(b,ty,function(m){if(fin)return;thumb(m.p,function(c){if(fin)return;var id=nid();
-    put(id,b,function(){if(fin)return;var ok=function(){if(fin)return;S.songs.push({id:id,k:j.k||'',t:m.t||title(j.name),a:m.a||j.folder||'',al:m.al||''});added.push(id);if(pl)pl.ids.push(id);save();m=null;c=null;step()};
+    put(id,b,function(){if(fin)return;var ok=function(){if(fin)return;S.songs.push({id:id,k:j.k||'',t:m.t||title(j.name),a:m.a||j.folder||'',al:m.al||''});added.push(id);impB+=b.size;if(pl)pl.ids.push(id);save();m=null;c=null;step()};
      if(c)put('c_'+id,c,ok);else ok()})})})})})}catch(e){step()}})()}
 $('fm').onchange=function(){var f=this.files,jobs=[];
  for(var i=0;i<f.length;i++)(function(x){jobs.push({name:x.name,k:x.name+'|'+x.size,blob:function(cb){cb(x)}})})(f[i]);
